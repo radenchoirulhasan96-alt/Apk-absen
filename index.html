@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="Sistem Absensi Digital Anak Buah Kapal - Berkah Samudera 19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Berkah Samudera 19 | Sistem Absensi ABK</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Konfigurasi Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        marine: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                            950: '#082f49',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Dinamis PWA Manifest untuk kesiapan PWABuilder -->
+    <link rel="manifest" id="pwa-manifest">
+    <script>
+        // Membuat Manifest JSON secara dinamis agar tetap 1 file namun terbaca oleh PWABuilder
+        const manifestData = {
+            "name": "Berkah Samudera 19 - Absensi ABK",
+            "short_name": "BS 19 Absensi",
+            "description": "Aplikasi Manajemen dan Absensi Anak Buah Kapal KM. Berkah Samudera 19",
+            "start_url": "./index.html",
+            "display": "standalone",
+            "background_color": "#0f172a",
+            "theme_color": "#0284c7",
+            "orientation": "portrait-primary",
+            "icons": [
+                {
+                    "src": "https://placehold.co/192x192/0284c7/ffffff?text=BS19",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                },
+                {
+                    "src": "https://placehold.co/512x512/0284c7/ffffff?text=BS19",
+                    "sizes": "512x512",
+                    "type": "image/png"
+                }
+            ]
+        };
+        const stringManifest = JSON.stringify(manifestData);
+        const blobManifest = new Blob([stringManifest], {type: 'application/json'});
+        const manifestURL = URL.createObjectURL(blobManifest);
+        document.querySelector('#pwa-manifest').setAttribute('href', manifestURL);
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-marine-500 selection:text-white pb-24 md:pb-8 transition-colors duration-200">
+
+    <!-- Toast Notification Container (Pengganti Alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal (Pengganti Confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-sm w-full p-6 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-500 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900 dark:text-white">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 dark:text-slate-400 mb-6 leading-relaxed">Apakah Anda yakin ingin melanjutkan?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Batal</button>
+                <button id="confirm-ok" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah / Edit Kru Kapal -->
+    <div id="crew-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6">
+            <div class="flex justify-between items-center mb-5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <h3 id="crew-modal-title" class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-user-plus text-marine-600"></i> Tambah Personel ABK
+                </h3>
+                <button onclick="closeCrewModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="crew-form" onsubmit="saveCrew(event)" class="space-y-4">
+                <input type="hidden" id="crew-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nama Lengkap ABK *</label>
+                    <input type="text" id="crew-name" required placeholder="Contoh: Budi Santoso" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-marine-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Jabatan di Kapal *</label>
+                    <select id="crew-role" required class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-marine-500 text-sm">
+                        <option value="Nakhoda (Captain)">Nakhoda (Captain)</option>
+                        <option value="Mualim I (Chief Officer)">Mualim I (Chief Officer)</option>
+                        <option value="Mualim II (2nd Officer)">Mualim II (2nd Officer)</option>
+                        <option value="KKM (Chief Engineer)">KKM (Chief Engineer)</option>
+                        <option value="Masinis II (2nd Engineer)">Masinis II (2nd Engineer)</option>
+                        <option value="Masinis III (3rd Engineer)">Masinis III (3rd Engineer)</option>
+                        <option value="Serang (Boatswain)">Serang (Boatswain)</option>
+                        <option value="Juru Mudi (Quartermaster)">Juru Mudi (Quartermaster)</option>
+                        <option value="Juru Minyak (Oiler)">Juru Minyak (Oiler)</option>
+                        <option value="Kelasi (Deckhand)">Kelasi (Deckhand)</option>
+                        <option value="Koki Kapal (Ship Cook)">Koki Kapal (Ship Cook)</option>
+                        <option value="Kadet (Cadet)">Kadet (Cadet)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">No. Buku Pelaut / ID</label>
+                        <input type="text" id="crew-seaman-id" placeholder="Opsional" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-marine-500 text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Status Tugas</label>
+                        <select id="crew-active" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-marine-500 text-sm">
+                            <option value="aktif">On Board (Aktif)</option>
+                            <option value="cuti">Off / Cuti Darat</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="closeCrewModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-marine-600 hover:bg-marine-700 text-white shadow-md shadow-marine-500/20 transition flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i> Simpan Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Header / Top Bar -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-lg border-b border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-marine-500 to-blue-700 flex items-center justify-center shadow-inner border border-marine-400/30">
+                    <i class="fa-solid fa-anchor text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">BERKAH SAMUDERA 19</h1>
+                        <span class="px-2 py-0.5 text-[10px] font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-full">ONLINE / LOCAL</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Sistem Manajemen & Absensi Anak Buah Kapal</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-4">
+                <!-- Live Clock -->
+                <div class="hidden sm:block text-right">
+                    <div id="live-clock" class="font-mono text-sm font-bold text-marine-400">00:00:00</div>
+                    <div id="live-date" class="text-[11px] text-slate-400">Memuat tanggal...</div>
+                </div>
+                <!-- Dark Mode Toggle -->
+                <button onclick="toggleTheme()" title="Ganti Tema Gelap/Terang" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 transition border border-slate-700">
+                    <i id="theme-icon" class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Desktop Navigation Tabs -->
+        <nav class="hidden md:block bg-slate-900/95 border-t border-slate-800/80">
+            <div class="max-w-6xl mx-auto px-4 flex gap-1">
+                <button onclick="switchTab('absensi')" data-tab="absensi" class="nav-btn active-tab px-5 py-3 text-sm font-semibold border-b-2 border-marine-500 text-marine-400 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-clipboard-user"></i> Absensi Harian
+                </button>
+                <button onclick="switchTab('kru')" data-tab="kru" class="nav-btn px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-users-gear"></i> Data Kru & Jabatan
+                </button>
+                <button onclick="switchTab('rekap')" data-tab="rekap" class="nav-btn px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-chart-pie"></i> Laporan & Rekap
+                </button>
+                <button onclick="switchTab('pengaturan')" data-tab="pengaturan" class="nav-btn px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-database"></i> Backup & Info Kapal
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl mx-auto px-4 pt-6">
+
+        <!-- ==================== TAB 1: ABSENSI HARIAN ==================== -->
+        <section id="tab-absensi" class="tab-content space-y-6">
+            <!-- Kontrol Tanggal & Ringkasan Cepat -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div>
+                        <label for="attendance-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Tanggal Absensi</label>
+                        <input type="date" id="attendance-date" onchange="renderAttendanceList()" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-marine-500">
+                    </div>
+                    <div>
+                        <label for="shift-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Sesi / Jaga Laut</label>
+                        <select id="shift-select" onchange="renderAttendanceList()" class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-marine-500">
+                            <option value="Harian (08:00 WITA/WIB)">Apel Harian / Umum</option>
+                            <option value="Jaga Pagi (04:00 - 08:00)">Jaga Pagi (04:00 - 08:00)</option>
+                            <option value="Jaga Siang (08:00 - 12:00)">Jaga Siang (08:00 - 12:00)</option>
+                            <option value="Jaga Sore (12:00 - 16:00)">Jaga Sore (12:00 - 16:00)</option>
+                            <option value="Jaga Malam (20:00 - 00:00)">Jaga Malam (20:00 - 00:00)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="markAllPresent()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-check-double"></i> Hadirkan Semua
+                    </button>
+                    <button onclick="openCrewModal()" class="px-4 py-2.5 rounded-xl bg-marine-600 hover:bg-marine-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-user-plus"></i> + Kru Baru
+                    </button>
+                </div>
+            </div>
+
+            <!-- Statistik Mini Hari Ini -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Total ABK Aktif</div>
+                    <div id="stat-total" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 shadow-sm">
+                    <div class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Hadir / Tugas</div>
+                    <div id="stat-hadir" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200 dark:border-amber-900/50 shadow-sm">
+                    <div class="text-xs font-medium text-amber-600 dark:text-amber-400">Izin / Sakit</div>
+                    <div id="stat-izin" class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-rose-200 dark:border-rose-900/50 shadow-sm">
+                    <div class="text-xs font-medium text-rose-600 dark:text-rose-400">Alpha / Belum Absen</div>
+                    <div id="stat-alpha" class="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">0</div>
+                </div>
+            </div>
+
+            <!-- Daftar Absensi ABK -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-base text-slate-900 dark:text-white">Daftar Absensi Anak Buah Kapal</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Klik tombol status untuk mencatat kehadiran secara real-time ke penyimpanan lokal.</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="search-attendance" onkeyup="renderAttendanceList()" placeholder="Cari nama atau jabatan..." class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-marine-500">
+                    </div>
+                </div>
+
+                <div id="attendance-list-container" class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <!-- Item absensi dirender via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: DATA KRU & JABATAN ==================== -->
+        <section id="tab-kru" class="tab-content hidden space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Master Data Personel & Jabatan</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kelola daftar nama awak kapal KM. Berkah Samudera 19 beserta jabatannya.</p>
+                </div>
+                <button onclick="openCrewModal()" class="px-4 py-2.5 rounded-xl bg-marine-600 hover:bg-marine-700 text-white text-sm font-semibold shadow-md shadow-marine-500/20 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Tambah ABK Baru
+                </button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <th class="py-3.5 px-4">No</th>
+                                <th class="py-3.5 px-4">Nama Lengkap</th>
+                                <th class="py-3.5 px-4">Jabatan</th>
+                                <th class="py-3.5 px-4">ID Pelaut</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="crew-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                            <!-- Data kru dirender via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: LAPORAN & REKAP ==================== -->
+        <section id="tab-rekap" class="tab-content hidden space-y-6">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Log Riwayat & Rekap Absensi</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Ekspor laporan absensi untuk dikirim ke kantor pusat atau arsip kapal.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="copySummaryToClipboard()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+                        <i class="fa-brands fa-whatsapp text-emerald-400 text-base"></i> Salin Laporan WA
+                    </button>
+                    <button onclick="exportToCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-csv"></i> Unduh Excel (CSV)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Rekap -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Rekapitulasi Kehadiran Keseluruhan</span>
+                    <span id="total-records-badge" class="text-xs font-mono bg-marine-500/10 text-marine-600 dark:text-marine-400 px-2.5 py-1 rounded-lg font-semibold">0 Catatan</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <th class="py-3.5 px-4">Tanggal & Sesi</th>
+                                <th class="py-3.5 px-4">Nama ABK</th>
+                                <th class="py-3.5 px-4">Jabatan</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4">Waktu Catat</th>
+                                <th class="py-3.5 px-4">Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                            <!-- Riwayat dirender via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: BACKUP & INFO KAPAL ==================== -->
+        <section id="tab-pengaturan" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Info Kapal -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div class="w-10 h-10 rounded-xl bg-marine-500/10 text-marine-600 flex items-center justify-center">
+                            <i class="fa-solid fa-ship text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 dark:text-white">Identitas Armada</h3>
+                            <p class="text-xs text-slate-500">Informasi kapal terdaftar pada aplikasi</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
+                            <span class="text-slate-500">Nama Kapal</span>
+                            <span class="font-bold text-slate-900 dark:text-white">KM. BERKAH SAMUDERA 19</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
+                            <span class="text-slate-500">Penyimpanan Database</span>
+                            <span class="font-mono text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded font-semibold">HTML5 LocalStorage</span>
+                        </div>
+                        <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800/60">
+                            <span class="text-slate-500">Mode Offline / PWA</span>
+                            <span class="font-semibold text-marine-600 dark:text-marine-400">Siap GitHub & PWABuilder</span>
+                        </div>
+                        <div class="flex justify-between py-1.5">
+                            <span class="text-slate-500">Kapasitas Terpakai</span>
+                            <span id="storage-usage" class="font-mono text-xs text-slate-700 dark:text-slate-300">0 KB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manajemen Database Lokal -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                            <i class="fa-solid fa-hard-drive text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-900 dark:text-white">Backup & Pemulihan Data</h3>
+                            <p class="text-xs text-slate-500">Amankan data kru & absensi ke file JSON</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Semua data disimpan secara lokal di perangkat ini. Disarankan melakukan backup berkala sebelum membersihkan cache browser atau berganti perangkat.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                        <button onclick="downloadBackupJSON()" class="flex-1 px-4 py-2.5 rounded-xl bg-marine-600 hover:bg-marine-700 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-download"></i> Backup Data (.JSON)
+                        </button>
+                        <label class="flex-1 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-upload"></i> Restore Data
+                            <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button onclick="resetAllData()" class="w-full px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Reset Semua Database Lokal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Khusus Mobile / Tampilan APK) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <button onclick="switchTab('absensi')" data-tab="absensi" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-marine-600 dark:text-marine-400">
+            <i class="fa-solid fa-clipboard-user text-lg mb-0.5"></i>
+            <span class="text-[10px] font-bold">Absensi</span>
+        </button>
+        <button onclick="switchTab('kru')" data-tab="kru" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400">
+            <i class="fa-solid fa-users-gear text-lg mb-0.5"></i>
+            <span class="text-[10px] font-medium">Data Kru</span>
+        </button>
+        <button onclick="switchTab('rekap')" data-tab="rekap" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400">
+            <i class="fa-solid fa-chart-pie text-lg mb-0.5"></i>
+            <span class="text-[10px] font-medium">Laporan</span>
+        </button>
+        <button onclick="switchTab('pengaturan')" data-tab="pengaturan" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400">
+            <i class="fa-solid fa-database text-lg mb-0.5"></i>
+            <span class="text-[10px] font-medium">Backup</span>
+        </button>
+    </nav>
+
+    <!-- ==================== JAVASCRIPT LOGIC & LOCALSTORAGE DB ==================== -->
+    <script>
+        // Kunci Penyimpanan LocalStorage
+        const DB_CREW_KEY = 'bs19_crew_database_v1';
+        const DB_ATTENDANCE_KEY = 'bs19_attendance_database_v1';
+        const THEME_KEY = 'bs19_theme_pref';
+
+        // Data Awal Default (Jika aplikasi pertama kali dibuka)
+        const DEFAULT_CREW = [
+            { id: 'CRW-001', name: 'Capt. Hendra Wijaya', role: 'Nakhoda (Captain)', seamanId: 'SBM-88210', status: 'aktif' },
+            { id: 'CRW-002', name: 'Rizky Pratama', role: 'Mualim I (Chief Officer)', seamanId: 'SBM-88215', status: 'aktif' },
+            { id: 'CRW-003', name: 'Slamet Riyadi', role: 'KKM (Chief Engineer)', seamanId: 'SBM-88219', status: 'aktif' },
+            { id: 'CRW-004', name: 'Ahmad Fauzi', role: 'Serang (Boatswain)', seamanId: 'SBM-88224', status: 'aktif' },
+            { id: 'CRW-005', name: 'Dedi Kurniawan', role: 'Juru Mudi (Quartermaster)', seamanId: 'SBM-88230', status: 'aktif' },
+            { id: 'CRW-006', name: 'Surya Saputra', role: 'Juru Minyak (Oiler)', seamanId: 'SBM-88235', status: 'aktif' },
+            { id: 'CRW-007', name: 'Pak Maman', role: 'Koki Kapal (Ship Cook)', seamanId: 'SBM-88241', status: 'aktif' }
+        ];
+
+        // State Aplikasi
+        let crewList = [];
+        let attendanceRecords = [];
+
+        // Inisialisasi Aplikasi saat DOM dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initDatabase();
+            setDefaultDate();
+            startClock();
+            renderAll();
+            registerInlineServiceWorker();
+        });
+
+        // 1. INISIALISASI DATABASE LOCALSTORAGE
+        function initDatabase() {
+            try {
+                const storedCrew = localStorage.getItem(DB_CREW_KEY);
+                const storedAttendance = localStorage.getItem(DB_ATTENDANCE_KEY);
+
+                if (storedCrew) {
+                    crewList = JSON.parse(storedCrew);
+                } else {
+                    crewList = [...DEFAULT_CREW];
+                    saveCrewDB();
+                }
+
+                if (storedAttendance) {
+                    attendanceRecords = JSON.parse(storedAttendance);
+                } else {
+                    attendanceRecords = [];
+                    saveAttendanceDB();
+                }
+            } catch (error) {
+                console.error("Gagal memuat database lokal:", error);
+                showToast("Terjadi kesalahan membaca penyimpanan lokal.", "error");
+            }
+        }
+
+        function saveCrewDB() {
+            localStorage.setItem(DB_CREW_KEY, JSON.stringify(crewList));
+            updateStorageInfo();
+        }
+
+        function saveAttendanceDB() {
+            localStorage.setItem(DB_ATTENDANCE_KEY, JSON.stringify(attendanceRecords));
+            updateStorageInfo();
+        }
+
+        // 2. WAKTU & TANGGAL REAL-TIME
+        function setDefaultDate() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('attendance-date').value = `${yyyy}-${mm}-${dd}`;
+        }
+
+        function startClock() {
+            function update() {
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('id-ID', { hour12: false });
+                const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+                const clockEl = document.getElementById('live-clock');
+                const dateEl = document.getElementById('live-date');
+                if (clockEl) clockEl.textContent = timeStr;
+                if (dateEl) dateEl.textContent = dateStr;
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        // 3. NAVIGASI TAB
+        function switchTab(tabName) {
+            // Sembunyikan semua section
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            // Update Desktop Nav
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('border-marine-500', 'text-marine-400', 'font-semibold');
+                    btn.classList.remove('border-transparent', 'text-slate-400', 'font-medium');
+                } else {
+                    btn.classList.remove('border-marine-500', 'text-marine-400', 'font-semibold');
+                    btn.classList.add('border-transparent', 'text-slate-400', 'font-medium');
+                }
+            });
+
+            // Update Mobile Nav
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('text-marine-600', 'dark:text-marine-400');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    btn.classList.remove('text-marine-600', 'dark:text-marine-400');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            renderAll();
+        }
+
+        function renderAll() {
+            renderAttendanceList();
+            renderCrewTable();
+            renderHistoryTable();
+            updateStorageInfo();
+        }
+
+        // 4. LOGIKA ABSENSI HARIAN
+        function renderAttendanceList() {
+            const container = document.getElementById('attendance-list-container');
+            const selectedDate = document.getElementById('attendance-date').value;
+            const selectedShift = document.getElementById('shift-select').value;
+            const searchQuery = document.getElementById('search-attendance').value.toLowerCase();
+
+            // Filter hanya ABK dengan status 'aktif' (On Board)
+            const activeCrew = crewList.filter(c => c.status === 'aktif');
+            const filteredCrew = activeCrew.filter(c => 
+                c.name.toLowerCase().includes(searchQuery) || 
+                c.role.toLowerCase().includes(searchQuery)
+            );
+
+            // Hitung Statistik Hari Ini
+            let countHadir = 0, countIzin = 0, countAlpha = 0;
+
+            activeCrew.forEach(crew => {
+                const record = attendanceRecords.find(r => r.crewId === crew.id && r.date === selectedDate && r.shift === selectedShift);
+                if (record) {
+                    if (record.status === 'Hadir') countHadir++;
+                    else if (record.status === 'Izin' || record.status === 'Sakit') countIzin++;
+                    else if (record.status === 'Alpha') countAlpha++;
+                } else {
+                    countAlpha++; // Belum diabsen dihitung belum hadir/alpha sementara
+                }
+            });
+
+            document.getElementById('stat-total').textContent = activeCrew.length;
+            document.getElementById('stat-hadir').textContent = countHadir;
+            document.getElementById('stat-izin').textContent = countIzin;
+            document.getElementById('stat-alpha').textContent = countAlpha;
+
+            if (filteredCrew.length === 0) {
+                container.innerHTML = `
+                    <div class="p-8 text-center text-slate-500 dark:text-slate-400">
+                        <i class="fa-solid fa-users-slash text-3xl mb-2 opacity-40"></i>
+                        <p class="text-sm font-medium">Tidak ada data ABK ditemukan.</p>
+                        <p class="text-xs mt-1">Tambahkan data ABK terlebih dahulu di menu Data Kru.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filteredCrew.map(crew => {
+                const record = attendanceRecords.find(r => r.crewId === crew.id && r.date === selectedDate && r.shift === selectedShift);
+                const currentStatus = record ? record.status : '';
+                const currentNote = record ? (record.note || '') : '';
+                const recordedTime = record ? record.time : '-';
+
+                // Inisial Nama untuk Avatar
+                const initials = crew.name.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+
+                return `
+                    <div class="p-4 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <!-- Info ABK -->
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-xl bg-marine-600/10 dark:bg-marine-500/20 text-marine-700 dark:text-marine-300 font-bold flex items-center justify-center text-sm shrink-0 border border-marine-500/20">
+                                ${initials}
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">${escapeHTML(crew.name)}</h3>
+                                    ${currentStatus ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Jam: ${recordedTime}</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <span class="text-xs font-semibold text-marine-600 dark:text-marine-400">${escapeHTML(crew.role)}</span>
+                                    ${crew.seamanId ? `<span class="text-[11px] text-slate-400 font-mono">• ${escapeHTML(crew.seamanId)}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kontrol Status & Catatan -->
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <input type="text" 
+                                value="${escapeHTML(currentNote)}" 
+                                onchange="updateAttendanceNote('${crew.id}', this.value)"
+                                placeholder="Catatan (misal: Jaga anjungan)..." 
+                                class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-marine-500 sm:w-48">
+
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <button onclick="recordAttendance('${crew.id}', 'Hadir')" 
+                                    class="px-3 py-2 rounded-xl text-xs font-bold transition border ${currentStatus === 'Hadir' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'}">
+                                    Hadir
+                                </button>
+                                <button onclick="recordAttendance('${crew.id}', 'Izin')" 
+                                    class="px-3 py-2 rounded-xl text-xs font-bold transition border ${currentStatus === 'Izin' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-500'}">
+                                    Izin
+                                </button>
+                                <button onclick="recordAttendance('${crew.id}', 'Sakit')" 
+                                    class="px-3 py-2 rounded-xl text-xs font-bold transition border ${currentStatus === 'Sakit' ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-sky-500'}">
+                                    Sakit
+                                </button>
+                                <button onclick="recordAttendance('${crew.id}', 'Alpha')" 
+                                    class="px-3 py-2 rounded-xl text-xs font-bold transition border ${currentStatus === 'Alpha' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-rose-500'}">
+                                    Alpha
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function recordAttendance(crewId, status) {
+            const selectedDate = document.getElementById('attendance-date').value;
+            const selectedShift = document.getElementById('shift-select').value;
+            const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            const crew = crewList.find(c => c.id === crewId);
+
+            if (!crew) return;
+
+            const existingIndex = attendanceRecords.findIndex(r => r.crewId === crewId && r.date === selectedDate && r.shift === selectedShift);
+
+            if (existingIndex > -1) {
+                attendanceRecords[existingIndex].status = status;
+                attendanceRecords[existingIndex].time = nowTime;
+                attendanceRecords[existingIndex].crewName = crew.name;
+                attendanceRecords[existingIndex].crewRole = crew.role;
+            } else {
+                attendanceRecords.unshift({
+                    id: 'ATT-' + Date.now() + '-' + Math.floor(Math.random() * 100),
+                    crewId: crew.id,
+                    crewName: crew.name,
+                    crewRole: crew.role,
+                    date: selectedDate,
+                    shift: selectedShift,
+                    status: status,
+                    time: nowTime,
+                    note: ''
+                });
+            }
+
+            saveAttendanceDB();
+            renderAttendanceList();
+            showToast(`${crew.name}: ${status}`, 'success');
+        }
+
+        function updateAttendanceNote(crewId, noteText) {
+            const selectedDate = document.getElementById('attendance-date').value;
+            const selectedShift = document.getElementById('shift-select').value;
+            const crew = crewList.find(c => c.id === crewId);
+            const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            const existingIndex = attendanceRecords.findIndex(r => r.crewId === crewId && r.date === selectedDate && r.shift === selectedShift);
+
+            if (existingIndex > -1) {
+                attendanceRecords[existingIndex].note = noteText;
+            } else if (crew) {
+                attendanceRecords.unshift({
+                    id: 'ATT-' + Date.now(),
+                    crewId: crew.id,
+                    crewName: crew.name,
+                    crewRole: crew.role,
+                    date: selectedDate,
+                    shift: selectedShift,
+                    status: 'Hadir',
+                    time: nowTime,
+                    note: noteText
+                });
+            }
+            saveAttendanceDB();
+            showToast('Catatan tersimpan', 'info');
+        }
+
+        function markAllPresent() {
+            const selectedDate = document.getElementById('attendance-date').value;
+            const selectedShift = document.getElementById('shift-select').value;
+            const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            const activeCrew = crewList.filter(c => c.status === 'aktif');
+
+            if (activeCrew.length === 0) {
+                showToast('Tidak ada ABK aktif.', 'error');
+                return;
+            }
+
+            activeCrew.forEach(crew => {
+                const existingIndex = attendanceRecords.findIndex(r => r.crewId === crew.id && r.date === selectedDate && r.shift === selectedShift);
+                if (existingIndex > -1) {
+                    attendanceRecords[existingIndex].status = 'Hadir';
+                    attendanceRecords[existingIndex].time = nowTime;
+                } else {
+                    attendanceRecords.unshift({
+                        id: 'ATT-' + Date.now() + '-' + crew.id,
+                        crewId: crew.id,
+                        crewName: crew.name,
+                        crewRole: crew.role,
+                        date: selectedDate,
+                        shift: selectedShift,
+                        status: 'Hadir',
+                        time: nowTime,
+                        note: ''
+                    });
+                }
+            });
+
+            saveAttendanceDB();
+            renderAttendanceList();
+            showToast(`Seluruh ${activeCrew.length} ABK ditandai Hadir`, 'success');
+        }
+
+        // 5. MANAJEMEN DATA KRU & JABATAN (CRUD)
+        function renderCrewTable() {
+            const tbody = document.getElementById('crew-table-body');
+            if (crewList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada data kru kapal.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = crewList.map((crew, index) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-400">${index + 1}</td>
+                    <td class="py-3.5 px-4 font-bold text-slate-900 dark:text-white">${escapeHTML(crew.name)}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-marine-500/10 text-marine-700 dark:text-marine-300">
+                            ${escapeHTML(crew.role)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-500">${escapeHTML(crew.seamanId || '-')}</td>
+                    <td class="py-3.5 px-4">
+                        ${crew.status === 'aktif' 
+                            ? '<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>On Board</span>' 
+                            : '<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Off / Cuti</span>'}
+                    </td>
+                    <td class="py-3.5 px-4 text-right space-x-1">
+                        <button onclick="editCrew('${crew.id}')" title="Edit Data" class="p-2 rounded-lg text-slate-500 hover:text-marine-600 hover:bg-marine-50 dark:hover:bg-slate-800 transition">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="deleteCrew('${crew.id}')" title="Hapus ABK" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openCrewModal(crewData = null) {
+            const modal = document.getElementById('crew-modal');
+            const title = document.getElementById('crew-modal-title');
+            const form = document.getElementById('crew-form');
+
+            if (crewData) {
+                title.innerHTML = '<i class="fa-solid fa-user-pen text-marine-600"></i> Edit Data ABK';
+                document.getElementById('crew-id').value = crewData.id;
+                document.getElementById('crew-name').value = crewData.name;
+                document.getElementById('crew-role').value = crewData.role;
+                document.getElementById('crew-seaman-id').value = crewData.seamanId || '';
+                document.getElementById('crew-active').value = crewData.status;
+            } else {
+                title.innerHTML = '<i class="fa-solid fa-user-plus text-marine-600"></i> Tambah Personel ABK';
+                form.reset();
+                document.getElementById('crew-id').value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCrewModal() {
+            const modal = document.getElementById('crew-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveCrew(e) {
+            e.preventDefault();
+            const id = document.getElementById('crew-id').value;
+            const name = document.getElementById('crew-name').value.trim();
+            const role = document.getElementById('crew-role').value;
+            const seamanId = document.getElementById('crew-seaman-id').value.trim();
+            const status = document.getElementById('crew-active').value;
+
+            if (!name) return;
+
+            if (id) {
+                // Update existing
+                const index = crewList.findIndex(c => c.id === id);
+                if (index > -1) {
+                    crewList[index] = { ...crewList[index], name, role, seamanId, status };
+                    showToast('Data ABK berhasil diperbarui', 'success');
+                }
+            } else {
+                // Add new
+                const newCrew = {
+                    id: 'CRW-' + Date.now(),
+                    name,
+                    role,
+                    seamanId,
+                    status
+                };
+                crewList.push(newCrew);
+                showToast(`${name} ditambahkan ke daftar kru`, 'success');
+            }
+
+            saveCrewDB();
+            closeCrewModal();
+            renderAll();
+        }
+
+        function editCrew(id) {
+            const crew = crewList.find(c => c.id === id);
+            if (crew) openCrewModal(crew);
+        }
+
+        function deleteCrew(id) {
+            const crew = crewList.find(c => c.id === id);
+            if (!crew) return;
+
+            showConfirm(
+                'Hapus Personel ABK?',
+                `Apakah Anda yakin ingin menghapus "${crew.name}" (${crew.role}) dari daftar kru kapal?`,
+                () => {
+                    crewList = crewList.filter(c => c.id !== id);
+                    saveCrewDB();
+                    renderAll();
+                    showToast('Data kru telah dihapus', 'info');
+                }
+            );
+        }
+
+        // 6. LAPORAN, RIWAYAT & EKSPOR
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-table-body');
+            const badge = document.getElementById('total-records-badge');
+            badge.textContent = `${attendanceRecords.length} Catatan`;
+
+            if (attendanceRecords.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada riwayat absensi tercatat.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = attendanceRecords.slice(0, 100).map(rec => {
+                let statusBadge = '';
+                if (rec.status === 'Hadir') statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Hadir</span>';
+                else if (rec.status === 'Izin') statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400">Izin</span>';
+                else if (rec.status === 'Sakit') statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400">Sakit</span>';
+                else statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400">Alpha</span>';
+
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-slate-800 dark:text-slate-200 text-xs">${rec.date}</div>
+                            <div class="text-[11px] text-slate-400">${escapeHTML(rec.shift)}</div>
+                        </td>
+                        <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">${escapeHTML(rec.crewName)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-400">${escapeHTML(rec.crewRole)}</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4 font-mono text-xs text-slate-500">${rec.time}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 italic">${escapeHTML(rec.note || '-')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function copySummaryToClipboard() {
+            const selectedDate = document.getElementById('attendance-date').value;
+            const selectedShift = document.getElementById('shift-select').value;
+            const dayRecords = attendanceRecords.filter(r => r.date === selectedDate && r.shift === selectedShift);
+
+            let reportText = `*LAPORAN ABSENSI ABK*\n`;
+            reportText += `Kapal: *KM. BERKAH SAMUDERA 19*\n`;
+            reportText += `Tanggal: ${selectedDate}\n`;
+            reportText += `Sesi: ${selectedShift}\n`;
+            reportText += `----------------------------------\n`;
+
+            if (dayRecords.length === 0) {
+                reportText += `_Belum ada data absensi pada sesi ini._\n`;
+            } else {
+                dayRecords.forEach((r, idx) => {
+                    reportText += `${idx + 1}. *${r.crewName}* (${r.crewRole}) : *${r.status.toUpperCase()}* ${r.note ? '[' + r.note + ']' : ''}\n`;
+                });
+            }
+            reportText += `----------------------------------\n`;
+            reportText += `_Dikirim via Aplikasi Berkah Samudera 19_`;
+
+            // Menggunakan textarea sementara & execCommand agar aman di semua WebView/iFrame
+            const tempInput = document.createElement('textarea');
+            tempInput.value = reportText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast('Laporan berhasil disalin! Siap ditempel ke WhatsApp.', 'success');
+        }
+
+        function exportToCSV() {
+            if (attendanceRecords.length === 0) {
+                showToast('Tidak ada data absensi untuk diekspor.', 'error');
+                return;
+            }
+
+            let csvContent = "Tanggal,Sesi Jaga,Nama ABK,Jabatan,Status Kehadiran,Waktu Catat,Catatan\n";
+            attendanceRecords.forEach(r => {
+                const row = [
+                    r.date,
+                    `"${r.shift}"`,
+                    `"${r.crewName}"`,
+                    `"${r.crewRole}"`,
+                    r.status,
+                    r.time,
+                    `"${(r.note || '').replace(/"/g, '""')}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `Absensi_Berkah_Samudera_19_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('File CSV berhasil diunduh', 'success');
+        }
+
+        // 7. BACKUP & RESTORE JSON
+        function updateStorageInfo() {
+            const totalBytes = new Blob([
+                localStorage.getItem(DB_CREW_KEY) || '',
+                localStorage.getItem(DB_ATTENDANCE_KEY) || ''
+            ]).size;
+            const kb = (totalBytes / 1024).toFixed(2);
+            const el = document.getElementById('storage-usage');
+            if (el) el.textContent = `${kb} KB`;
+        }
+
+        function downloadBackupJSON() {
+            const backupData = {
+                app: "Berkah Samudera 19",
+                exportedAt: new Date().toISOString(),
+                crew: crewList,
+                attendance: attendanceRecords
+            };
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Backup_BS19_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            showToast('File backup JSON berhasil diunduh', 'success');
+        }
+
+        function restoreBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.crew && Array.isArray(parsed.crew)) {
+                        crewList = parsed.crew;
+                        attendanceRecords = parsed.attendance || [];
+                        saveCrewDB();
+                        saveAttendanceDB();
+                        renderAll();
+                        showToast('Database berhasil dipulihkan!', 'success');
+                    } else {
+                        showToast('Format file backup tidak valid.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file JSON.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetAllData() {
+            showConfirm(
+                'Reset Semua Database?',
+                'Seluruh data kru dan riwayat absensi akan dihapus permanen dari penyimpanan lokal perangkat ini.',
+                () => {
+                    localStorage.removeItem(DB_CREW_KEY);
+                    localStorage.removeItem(DB_ATTENDANCE_KEY);
+                    initDatabase();
+                    renderAll();
+                    showToast('Database telah direset ke pengaturan awal', 'info');
+                }
+            );
+        }
+
+        // 8. UI HELPERS (TOAST, CONFIRM MODAL, THEME, XSS ESCAPE)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let colors = 'bg-slate-800 text-white border-slate-700';
+            let icon = 'fa-circle-info text-marine-400';
+            if (type === 'success') {
+                colors = 'bg-emerald-950 text-emerald-100 border-emerald-800';
+                icon = 'fa-circle-check text-emerald-400';
+            } else if (type === 'error') {
+                colors = 'bg-rose-950 text-rose-100 border-rose-800';
+                icon = 'fa-circle-exclamation text-rose-400';
+            }
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold transform transition-all duration-300 translate-y-0 opacity-100 ${colors}`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-base"></i><span>${escapeHTML(message)}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem(THEME_KEY, 'light');
+                icon.className = 'fa-solid fa-moon';
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem(THEME_KEY, 'dark');
+                icon.className = 'fa-solid fa-sun text-amber-400';
+            }
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        // 9. INLINE SERVICE WORKER UNTUK DUKUNGAN PWA OFFLINE
+        function registerInlineServiceWorker() {
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+                const swCode = `
+                    const CACHE_NAME = 'berkah-samudera-19-v1';
+                    self.addEventListener('install', event => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('fetch', event => {
+                        event.respondWith(
+                            fetch(event.request).catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            }
+        }
+    </script>
+</body>
+</html>
